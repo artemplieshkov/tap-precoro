@@ -4,61 +4,55 @@ Reference for all configuration options supported by the Precoro Singer tap.
 
 ---
 
-## Authentication
+## How it reads
 
-#### `auth_token` (string, required)
-API authentication token for the Precoro API.
-- **Example**: `"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"`
-
-#### `email` (string, required)
-Email address associated with the Precoro account. Sent in request headers.
-- **Example**: `"your-email@example.com"`
+Every stream reads precoro-ms-integrations (ms), not Precoro (`tap_precoro/streams.py`): its
+export queue, where documents land once ready for export and suppliers, items and expenses once
+changed; `taxes` is empty. The filters below (`statuses`, `approval_date`, `export_condition`,
+`supplier_status`...) are applied to what ms returns. A record a job took (or the filters dropped)
+is not taken again until it changes in Precoro. There is no bookmark: a reset state does not re-read
+anything.
 
 ---
 
-## API Configuration
+## Authentication
 
-#### `base_url` (string, optional)
-Base URL for the Precoro API. If the value does not start with `https://`, it is prefixed automatically.
-- **Default**: `"https://api.precoro.com"`
-- **Example**: `"https://api.precoro.com"`
+Same as target-precoro: every request to ms is signed with `secret`
+(`X-PRECORO-AUTH` = HMAC-SHA256 of `<body>.<companyId>`, `X-COMPANY-ID` = `companyId`).
 
-#### `user_agent` (string, optional)
-Custom User-Agent string sent in HTTP requests. If omitted, the header is not set.
-- **Example**: `"tap-precoro/0.0.1"`
+#### `url` (string, required)
+- **Example**: `"https://gateway.precoro.com/integrations"`
 
-#### `start_date` (string, optional)
-Start date or datetime for incremental sync. Records modified on or after this time are synced. Used for `modifiedSince` query parameter.
-- **Example**: `"2024-01-01"` or `"2024-01-01T00:00:00"`
+#### `companyId` (integer, required)
+The Precoro company.
 
-#### `fetch_unexported` (boolean, optional)
-Adds a second pass to `invoices`, `credit_notes`, `purchase_orders` and `suppliers` that fetches records without an `externalId`, modified in the last 30 days (computed at run time, `start_date` is not used and not required).
-- **Default**: `false`
+#### `secret` (string, required)
+The shared HotGlue secret of ms (`HOTGLUE_SIGNING_SECRET`).
 
 ---
 
 ## Invoices Stream
 
 #### `approval_date` (string, optional)
-Filter invoices by approval date. Only invoices approved on or after this date are fetched. Accepts date or datetime strings.
+Filter invoices by approval date. Only invoices approved on or after this date are exported. Accepts date or datetime strings.
 - **Example**: `"2024-01-01T00:00:00"`
 
 #### `statuses` (string, optional)
-Comma-separated list of invoice statuses to sync. When set, overrides the default (approved only). Ignored if `all_invoices` is `true`.
+Comma-separated list of invoice statuses to export. When set, overrides the default (approved only). Ignored if `all_invoices` is `true`.
 Valid values: `open`, `pending`, `approved`, `denied`, `partly_paid`, `paid`, `awaiting_confirmation`, `on_revise`, `canceled`, `pending_receipt`, `approval_review`, `closed`.
 - **Example**: `"approved,paid"`
 
 #### `all_invoices` (boolean, optional)
-If `true`, fetches invoices in all statuses. If `false` or omitted, only approved invoices are fetched (unless `statuses` is set).
+If `true`, exports invoices in all statuses. If `false` or omitted, only approved invoices are exported (unless `statuses` is set).
 - **Default**: `false`
 - **Example**: `true`
 
 ## Credit Notes Stream
 
 #### `credit_note_statuses` (string, optional)
-Comma-separated list of credit note statuses to sync. When set, it is applied only to `credit_notes` stream.
+Comma-separated list of credit note statuses to export. When set, it is applied only to `credit_notes` stream.
 A credit note is never left `approved` - Precoro marks it `paid` / `partly_paid` on approval - so `approved` doesn't need to be listed.
-On top of these statuses, `credit_notes` only ever fetches credit notes in `Processing` integration status (`integrationStatus=7`), on every pass - already integrated credit notes are never re-pulled.
+On top of these statuses, `credit_notes` only exports credit notes in `Processing` integration status (`integrationStatus=7`).
 Valid values: `open`, `pending`, `approved`, `denied`, `partly_paid`, `paid`, `awaiting_confirmation`, `on_revise`, `canceled`, `pending_receipt`, `approval_review`, `closed`.
 - **Default**: `"partly_paid,paid"`
 - **Example**: `"partly_paid,paid"`
@@ -77,12 +71,12 @@ Legacy format for a single export condition. Use `export_condition` (array) for 
 ## Suppliers Stream
 
 #### `supplier_status` (string, optional)
-Comma-separated list of supplier statuses to sync. Valid values: `approved`, `pending`, `rejected`.
+Comma-separated list of supplier statuses to export. Valid values: `approved`, `pending`, `rejected`.
 - **Example**: `"approved"`
 
 #### `fetch_supplier_details` (boolean, optional)
-If `true`, each supplier from `/suppliers` is additionally enriched by a child request to `/suppliers/{id}`.
-If `false` or omitted, the tap only uses `/suppliers`.
+If `true`, a supplier is exported with every field of `GET /suppliers/{id}` (always the case with `AccountSetup.enabled`).
+If `false` or omitted, it has the fields of `GET /suppliers`.
 - **Default**: `false`
 - **Example**: `true`
 
@@ -92,8 +86,9 @@ If `false` or omitted, the tap only uses `/suppliers`.
 
 ```json
 {
-  "auth_token": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-  "email": "your-email@example.com"
+  "url": "https://gateway.precoro.com/integrations",
+  "companyId": 12345,
+  "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
 }
 ```
 
@@ -103,11 +98,9 @@ If `false` or omitted, the tap only uses `/suppliers`.
 
 ```json
 {
-  "auth_token": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
-  "email": "your-email@example.com",
-  "base_url": "https://api.precoro.com",
-  "user_agent": "tap-precoro/0.0.1",
-  "start_date": "2024-01-01T00:00:00",
+  "url": "https://gateway.precoro.com/integrations",
+  "companyId": 12345,
+  "secret": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
   "approval_date": "2024-01-01T00:00:00",
   "statuses": "approved,paid",
   "credit_note_statuses": "partly_paid,paid",

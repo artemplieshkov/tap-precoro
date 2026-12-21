@@ -30,7 +30,7 @@ tap-precoro --about
 `tap-precoro` supports an optional data enrichment feature to map a single entity in Precoro to multiple entities (Legal Entities, Subsidiaries, Companies, etc.) in external accounting systems (like NetSuite, QuickBooks, Xero). This feature is particularly useful when working with suppliers or other records that have an `externalId` but need to be distributed across multiple external accounts.
 
 **How it works:**
-When this feature is enabled, the tap automatically intercepts each processed record (using a custom `AccountSetupMixin`). If the record contains an `externalId`, the tap makes an HTTP GET request to your Account Setup microservice endpoint:
+When this feature is enabled, the `suppliers` stream looks up every supplier that has an `externalId` in the Account Setup endpoint of precoro-ms-integrations:
 `GET <url>/api/hotglue/account_setup?externalId=<externalId>`
 
 If the microservice returns a success response, the tap injects an `accountSetupData` array field into the outgoing record before passing it to the target. This array contains configuration for how the record should be mapped externally (e.g., `companyId`, `legalEntityId`, `integrationType`, etc.).

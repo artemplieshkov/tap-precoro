@@ -5,51 +5,18 @@ from typing import List
 from singer_sdk import Tap, Stream
 from singer_sdk import typing as th  # JSON schema typing helpers
 
-from tap_precoro.streams import (
-    TaxesStream,
-    InvoicesStream,
-    InvoiceDetailsStream,
-    PurchaseOrdersStream,
-    PurchaseOrderDetailsStream,
-    SuppliersStream,
-    ItemsStream,
-    ExpensesStream,
-    ExpensesDetailsStream,
-    CreditNotesStream,
-    CreditNoteDetailsStream
-)
-
-STREAM_TYPES = [
-    TaxesStream,
-    InvoicesStream,
-    InvoiceDetailsStream,
-    PurchaseOrdersStream,
-    PurchaseOrderDetailsStream,
-    SuppliersStream,
-    ItemsStream,
-    ExpensesStream,
-    ExpensesDetailsStream,
-    CreditNotesStream,
-    CreditNoteDetailsStream
-]
+from tap_precoro.streams import STREAM_TYPES
 
 
 class TapPrecoro(Tap):
-    """Precoro tap class."""
+    """Precoro tap: every stream reads precoro-ms-integrations' export queue (taxes are empty)."""
 
     name = "tap-precoro"
 
     config_jsonschema = th.PropertiesList(
-        th.Property(
-            "auth_token",
-            th.StringType,
-            required=True,
-        ),
-        th.Property(
-            "email",
-            th.StringType,
-            required=True,
-        ),
+        th.Property("url", th.StringType),
+        th.Property("companyId", th.CustomType({"type": ["string", "integer"]})),
+        th.Property("secret", th.StringType),
         th.Property(
             "AccountSetup",
             th.ObjectType(
@@ -69,7 +36,7 @@ class TapPrecoro(Tap):
             "fetch_supplier_details",
             th.BooleanType,
             default=False,
-            description="If true, enrich suppliers with per-record /suppliers/{id} requests.",
+            description="If true, suppliers come in the shape of the public GET suppliers/{id} (with contacts, payment terms, legal entities) instead of the list one. Always on with AccountSetup.",
         ),
     ).to_dict()
 
