@@ -524,6 +524,7 @@ class SuppliersStream(AccountSetupMixin, ExternalIdTwoPassMixin, PrecoroStream):
         th.Property("phone", th.StringType),
         th.Property("city", th.StringType),
         th.Property("country", th.StringType),
+        th.Property("countryCode", th.StringType),
         th.Property("state", th.StringType),
         th.Property("postalCode", th.StringType),
         th.Property("note", th.StringType),
